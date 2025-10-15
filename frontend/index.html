@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strategic Synthesis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+    <div class="max-w-6xl mx-auto p-8">
+        <h1 class="text-4xl font-bold mb-2">Strategic Synthesis</h1>
+        <p class="text-gray-600 mb-8">Find overlapping initiatives and strategic gaps</p>
+        
+        <div class="grid grid-cols-2 gap-6">
+            <!-- Upload Section -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-semibold mb-4">Upload Documents</h2>
+                <input type="file" id="fileInput" class="mb-4 block w-full text-sm">
+                <button onclick="uploadFile()" 
+                        class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                    Upload PRD
+                </button>
+                <div id="uploadStatus" class="mt-4 text-sm"></div>
+            </div>
+
+            <!-- Documents List -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-semibold mb-4">Uploaded Documents</h2>
+                <button onclick="loadDocuments()" 
+                        class="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700 mb-4">
+                    Refresh List
+                </button>
+                <div id="docsList" class="text-sm"></div>
+            </div>
+        </div>
+
+        <!-- Analysis Section -->
+        <div class="bg-white p-6 rounded-lg shadow mt-6">
+            <h2 class="text-xl font-semibold mb-4">Strategic Analysis</h2>
+            <button onclick="analyzeSimilarity()" 
+                    class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
+                Find Related Projects
+            </button>
+            <div id="analysisResults" class="mt-6"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+
+        async function uploadFile() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('Please select a file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const response = await fetch(`${API_URL}/upload`, {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+            document.getElementById('uploadStatus').innerHTML = 
+                `✅ Uploaded: ${result.filename}`;
+            
+            loadDocuments();
+        }
+
+        async function loadDocuments() {
+            const response = await fetch(`${API_URL}/documents`);
+            const data = await response.json();
+            
+            document.getElementById('docsList').innerHTML = 
+                `<strong>${data.count} documents:</strong><br>` + 
+                data.documents.map(d => `• ${d}`).join('<br>');
+        }
+
+        async function analyzeSimilarity() {
+            document.getElementById('analysisResults').innerHTML = 
+                '<p class="text-gray-500">Analyzing...</p>';
+            
+            const response = await fetch(`${API_URL}/analyze/similarity`);
+            const data = await response.json();
+            
+            if (data.message) {
+                document.getElementById('analysisResults').innerHTML = 
+                    `<p class="text-amber-600">${data.message}</p>`;
+                return;
+            }
+
+            let html = `<p class="font-semibold mb-3">Found ${data.comparisons} comparisons:</p>`;
+            html += '<div class="space-y-2">';
+            
+            data.results.slice(0, 5).forEach(r => {
+                const color = r.similarity > 0.5 ? 'green' : 
+                             r.similarity > 0.3 ? 'amber' : 'gray';
+                html += `
+                    <div class="p-3 bg-${color}-50 border border-${color}-200 rounded">
+                        <strong>${r.doc1}</strong> ↔ <strong>${r.doc2}</strong>
+                        <span class="float-right text-${color}-700 font-bold">
+                            ${(r.similarity * 100).toFixed(0)}% similar
+                        </span>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            document.getElementById('analysisResults').innerHTML = html;
+        }
+
+        // Load documents on page load
+        loadDocuments();
+    </script>
+</body>
+</html>
